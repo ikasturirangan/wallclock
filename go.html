@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Where to?</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Where to?">
+<style>
+* { margin: 0; padding: 0; -webkit-box-sizing: border-box; box-sizing: border-box; }
+html, body { background: #000; color: #fff; }
+/* cursor: iOS only passes taps on plain areas to click listeners when it is a pointer */
+body { cursor: pointer; min-height: 100vh; font: 17px/1.35 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; padding: env(safe-area-inset-top) 16px 40px; -webkit-tap-highlight-color: transparent; }
+h1 { font-size: 30px; font-weight: 700; margin: 18px 0 4px; }
+#now { color: #8e8e93; font-size: 15px; margin-bottom: 14px; }
+#now b { color: #fff; font-weight: 600; }
+#now.bad { color: #ff453a; }
+#q { width: 100%; font-size: 17px; border: 0; border-radius: 10px; background: #1c1c1e; color: #fff; font: inherit; padding: 12px; -webkit-appearance: none; }
+#label:empty { display: none; }
+.label { color: #8e8e93; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; margin: 20px 0 6px; }
+.hint { color: #636366; font-size: 15px; padding: 4px 2px; }
+button { display: block; width: 100%; border: 0; font: inherit; color: #fff; background: none; cursor: pointer; -webkit-appearance: none; }
+.row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; background: #1c1c1e; border-radius: 10px; margin-bottom: 6px; cursor: pointer; }
+.row:active { background: #3a3a3c; }
+.row.on { background: #0a3d1c; box-shadow: inset 0 0 0 2px #30d158; }
+.row .n { -webkit-flex: 1; flex: 1; padding: 14px 0 14px 12px; }
+.row .star { width: 48px; -webkit-align-self: stretch; align-self: stretch; font-size: 22px; color: #636366; }
+.row .star.fav { color: #ffd60a; }
+#home { margin-top: 20px; background: #1c1c1e; color: #0a84ff; border-radius: 10px; padding: 14px; }
+i { display: inline-block; min-width: 22px; height: 22px; line-height: 22px; padding: 0 5px; border-radius: 11px; text-align: center; font-style: normal; font-weight: bold; font-size: 13px; margin-left: 3px; font-family: Helvetica, Arial, sans-serif; }
+</style>
+</head>
+<body>
+<h1>Where to?</h1>
+<div id="now">&nbsp;</div>
+<input id="q" type="search" placeholder="Type a station" autocomplete="off" autocorrect="off" spellcheck="false">
+<div class="label" id="label"></div>
+<div id="list"></div>
+<button id="home">Back to Jay St</button>
+<script src="stations.js"></script>
+<script>
+(function () {
+// Tap a station: the wall clock (index.html) shows the trip there for an
+// hour. Sent through ntfy.sh as "<complex id> <minutes>", or "home".
+// The star keeps a station in Favourites (on this phone only).
+var TOPIC = 'wallclock-fb1a2c1dd087';   // same as DEST_TOPIC in index.html
+var RELAY = 'https://ntfy.sh/';
+var MINUTES = 60;
+var HOME_PLACE = '636';                  // Jay St-MetroTech: picking it means "Back to Jay St"
+var COLORS = { B: '#ff6319', D: '#ff6319', F: '#ff6319', M: '#ff6319',
+N: '#fccc0a', Q: '#fccc0a', R: '#fccc0a', W: '#fccc0a',
+1: '#ee352e', 2: '#ee352e', 3: '#ee352e', 4: '#00933c', 5: '#00933c', 6: '#00933c', 7: '#b933ad',
+A: '#0039a6', C: '#0039a6', E: '#0039a6', G: '#6cbe45', J: '#996633', Z: '#996633', L: '#a7a9ac', S: '#808183', SIR: '#0039a6' };
+var P = window.WALLCLOCK_STATIONS.places, all = [], k, current = '';
+function el(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function norm(s) { return String(s).toLowerCase().replace(/\bstreet\b/g, 'st').replace(/\bavenue\b/g, 'av').replace(/[^a-z0-9]/g, ''); }
+function clock(sec) {
+var d = new Date(sec * 1000), h = d.getHours();
+return (h % 12 || 12) + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes() + (h < 12 ? ' AM' : ' PM');
+}
+function favs() { try { return JSON.parse(localStorage.getItem('wc-favs')) || []; } catch (e) { return []; } }
+function setFavs(f) { try { localStorage.setItem('wc-favs', JSON.stringify(f)); } catch (e) {} }
+function bullets(routes) {
+var out = '', rs = routes.split(' '), j, c;
+for (j = 0; j < rs.length; j++) {
+c = COLORS[rs[j]] || '#808183';
+out += '<i style="background:' + c + ';color:' + (c === '#fccc0a' ? '#000' : '#fff') + '">' + rs[j] + '</i>';
+}
+return out;
+}
+for (k in P) { if (P.hasOwnProperty(k)) { all.push({ id: k, name: P[k][0], routes: P[k][1], key: norm(P[k][0] + ' ' + (P[k][3] || '')) }); } }
+all.sort(function (a, b) { return a.name.localeCompare(b.name, 'en', { numeric: true }); });
+function row(id, fav) {
+return '<div class="row' + (id === current ? ' on' : '') + '" data-id="' + id + '"><span class="n">' + esc(P[id][0]) + bullets(P[id][1]) + '</span>' +
+'<button class="star' + (fav ? ' fav' : '') + '" data-star="' + id + '">' + (fav ? '&#9733;' : '&#9734;') + '</button></div>';
+}
+function matches() {
+var q = norm(el('q').value), first = [], rest = [], j;
+if (!q) { return []; }
+for (j = 0; j < all.length; j++) {
+if (all[j].key.indexOf(q) === 0) { first.push(all[j].id); } else if (all[j].key.indexOf(q) > 0) { rest.push(all[j].id); }
+}
+return first.concat(rest).slice(0, 12);
+}
+// Home (empty search): the station on the clock, then Favourites.
+// Searching: matches, names starting with what is typed first.
+function draw() {
+var f = favs(), m = matches(), html = '', j;
+if (el('q').value) {
+for (j = 0; j < m.length; j++) { html += row(m[j], f.indexOf(m[j]) >= 0); }
+el('label').textContent = 'Stations';
+el('list').innerHTML = html || '<div class="hint">No station matches</div>';
+return;
+}
+if (current) { html += '<div class="label">On the clock</div>' + row(current, f.indexOf(current) >= 0); }
+html += '<div class="label">Favourites</div>';
+for (j = 0; j < f.length; j++) { if (P[f[j]] && f[j] !== current) { html += row(f[j], true); } }
+if (!f.length) { html += '<div class="hint">Search a station, then tap &#9734; to keep it here.</div>'; }
+el('label').textContent = '';
+el('list').innerHTML = html;
+}
+function goHome() { el('q').value = ''; el('q').blur(); draw(); }
+el('q').addEventListener('input', draw);
+el('q').addEventListener('search', draw);        // the field's clear button
+el('q').addEventListener('keydown', function (e) {   // keyboard Search key: take the top match
+if (e.keyCode !== 13) { return; }
+e.preventDefault();
+var m = matches();
+if (m.length) { pick(m[0]); } else { goHome(); }
+});
+// Tapping anywhere outside the field and the rows goes back to home.
+document.addEventListener('click', function (e) {
+var n = e.target;
+while (n && n !== document.body) {
+if (n.id === 'q' || n.id === 'list' || n.id === 'home') { return; }
+n = n.parentNode;
+}
+if (el('q').value || document.activeElement === el('q')) { goHome(); }
+});
+var expireTimer = 0;
+function showing(id, until) {
+current = id;
+el('now').className = '';
+el('now').innerHTML = id ? 'Clock shows <b>' + esc(P[id][0]) + '</b> until ' + clock(until) : 'Clock shows <b>Jay St</b>';
+clearTimeout(expireTimer);
+if (id) { expireTimer = setTimeout(loadNow, Math.max(1000, (until - Date.now() / 1000) * 1000 + 1500)); }
+draw();
+}
+// lastTap: status checks begun before the latest tap are ignored, so a slow
+// one cannot undo it. Sends go one at a time, and only the newest waiting
+// one is sent, so fast taps reach the clock in order. A failed send shows
+// why, then the clock's real state.
+var lastTap = 0, sending = false, waiting = null;
+function send(body) {
+lastTap = Date.now();
+if (sending) { waiting = body; return; }
+sending = true;
+var x = new XMLHttpRequest();
+x.open('POST', RELAY + TOPIC, true);
+x.timeout = 15000;
+function next() {
+sending = false;
+if (waiting !== null) { var b = waiting; waiting = null; send(b); }
+}
+function bad(why) {
+waiting = null; sending = false;
+el('now').className = 'bad'; el('now').textContent = 'Not sent: ' + why;
+setTimeout(function () { lastTap = 0; loadNow(); }, 4000);
+}
+x.onload = function () { if (x.status !== 200) { bad('relay answered ' + x.status); } else { next(); } };
+x.onerror = function () { bad('no connection'); };
+x.ontimeout = function () { bad('no answer'); };
+x.send(body);
+}
+function pick(id) {
+if (id === HOME_PLACE) { backHome(); return; }
+el('q').value = '';
+showing(id, Date.now() / 1000 + MINUTES * 60);   // answer the tap at once
+el('q').blur();
+send(id + ' ' + MINUTES);
+}
+function backHome() { el('q').value = ''; el('q').blur(); showing(''); send('home'); }
+el('list').addEventListener('click', function (e) {
+var n = e.target, star = '', id = '', f, j;
+while (n && n !== this) {
+if (n.getAttribute('data-star')) { star = n.getAttribute('data-star'); }
+if (n.getAttribute('data-id')) { id = n.getAttribute('data-id'); }
+n = n.parentNode;
+}
+if (star) {
+f = favs(); j = f.indexOf(star);
+if (j >= 0) { f.splice(j, 1); } else { f.push(star); }
+setFavs(f); draw();
+return;
+}
+if (id && P[id]) { pick(id); }
+});
+el('home').addEventListener('click', backHome);
+// What the clock shows now: the newest message, if it has not run out.
+// (nc= only defeats caches; t= would be read by ntfy as a title filter.)
+function loadNow() {
+var x = new XMLHttpRequest(), started = Date.now();
+x.open('GET', RELAY + TOPIC + '/json?poll=1&since=12h&nc=' + started, true);
+x.onload = function () {
+if (x.status !== 200 || started < lastTap + 1500) { return; }
+var lines = x.responseText.split('\n'), m = null, j, v;
+for (j = 0; j < lines.length; j++) { try { v = JSON.parse(lines[j]); if (v.event === 'message') { m = v; } } catch (e) {} }
+var p = m && /^(\d+) (\d+)$/.exec(m.message), until = p ? m.time + p[2] * 60 : 0;
+showing(p && P[p[1]] && until > Date.now() / 1000 ? p[1] : '', until);
+};
+x.send();
+}
+draw(); loadNow();
+setInterval(function () { if (!document.hidden) { loadNow(); } }, 30000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { loadNow(); } });
+})();
+</script>
+</body>
+</html>
