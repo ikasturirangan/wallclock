@@ -35,7 +35,8 @@ cursor: default;
 #wmore { font-size: 2.4rem; margin-top: 0.8vh; }
 #rain.wet { color: #64d2ff; }
 #rule { position: absolute; left: 5vw; right: 5vw; top: 45vh; height: 1px; background: #2c2c2e; }
-#train { position: absolute; left: 5vw; right: 5vw; top: 49vh; bottom: 4vh; }
+#train { position: absolute; left: 5vw; right: 5vw; top: 49vh; bottom: 4vh; -webkit-transition: opacity 0.3s; transition: opacity 0.3s; }
+#train.swap { opacity: 0; }
 #line { font-size: 3.2rem; height: 6rem; line-height: 6rem; white-space: nowrap; }
 #bullet.bus { width: auto; padding: 0 1.3rem; border-radius: 1.2rem; font-size: 3rem; }
 #bullet {
@@ -59,6 +60,7 @@ margin-right: 1.6rem; vertical-align: top;
 #trip { position: absolute; right: 0; top: 0; text-align: right; white-space: nowrap; }
 #trip .note { position: absolute; right: 0; top: -2.3rem; line-height: 2rem; font-size: 1.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: #e5e5ea; white-space: nowrap; }
 #trip .note svg { width: 1.9rem; height: 1.9rem; vertical-align: -0.35rem; margin-right: 0.6rem; }
+#trip .note i { display: inline-block; width: 2.1rem; height: 2.1rem; line-height: 2.1rem; border-radius: 50%; text-align: center; font-style: normal; font-weight: bold; font-family: Helvetica, Arial, sans-serif; font-size: 1.4rem; letter-spacing: 0; margin: 0 0.2rem; vertical-align: 0.1rem; }
 #trip .t1 { font-size: 8.5rem; line-height: 1; font-weight: 200; letter-spacing: -0.02em; }
 #trip .t1 svg { width: 6rem; height: 6rem; margin-right: 1.6rem; vertical-align: -0.2rem; }
 #trip .t1 small { font-size: 2.6rem; color: #8e8e93; margin-left: 0.6rem; letter-spacing: 0; }
@@ -167,7 +169,8 @@ var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
 var COLORS = { B: '#ff6319', D: '#ff6319', F: '#ff6319', M: '#ff6319',
 N: '#fccc0a', Q: '#fccc0a', R: '#fccc0a', W: '#fccc0a',
 1: '#ee352e', 2: '#ee352e', 3: '#ee352e', 4: '#00933c', 5: '#00933c', 6: '#00933c',
-A: '#0039a6', C: '#0039a6', E: '#0039a6', G: '#6cbe45', J: '#996633', Z: '#996633' };
+A: '#0039a6', C: '#0039a6', E: '#0039a6', G: '#6cbe45', J: '#996633', Z: '#996633',
+7: '#b933ad', L: '#a7a9ac', GS: '#808183', FS: '#808183', H: '#808183', SI: '#0039a6' };
 function el(id) { return document.getElementById(id); }
 function set(id, text) { var e = el(id); if (e.textContent !== text) { e.textContent = text; } }
 // Every size is in rem, and 1rem is set here so the layout fits any screen.
@@ -294,7 +297,8 @@ var CAP = '<svg viewBox="0 0 100 100"><path fill="#aeaeb2" d="M26 50v15c0 8 11 1
 function barHTML(leg, now) {
 var span = leg.eta - now, out = '', parts = leg.pre ? leg.pre.slice() : [[now, leg.board, '#3a3a3c']], i, a, b;
 if (span <= 0) { return ''; }
-if (leg.leave) { parts.push([leg.board, leg.change, COLORS[leg.route] || '#8e8e93'], [leg.leave, leg.arrive, COLORS[leg.route2] || '#8e8e93']); }
+if (leg.rides) { parts = parts.concat(leg.rides); }
+else if (leg.leave) { parts.push([leg.board, leg.change, COLORS[leg.route] || '#8e8e93'], [leg.leave, leg.arrive, COLORS[leg.route2] || '#8e8e93']); }
 else { parts.push([leg.board, leg.arrive, COLORS[leg.route] || '#8e8e93']); }
 if (leg.eta > leg.arrive) { parts.push([leg.arrive, leg.eta, 'walk']); }
 for (i = 0; i < parts.length; i++) {
@@ -372,12 +376,13 @@ return true;
 }
 var tripHTML = '';
 function drawJourney(now) {
-var e = TRIP.length && data.trips ? (byBus() ? busEtas(now) : etas(now)) : [], html = '';
+var e = dest ? destEtas(now) : TRIP.length && data.trips ? (byBus() ? busEtas(now) : etas(now)) : [], html = '';
+var ic = dest ? PIN : CAP;
 if (e.length) {
-html = (e[0].eta && e[0].note ? '<div class="note">' + (e[0].eta > e[0].arrive ? WALKER : '') + e[0].note + '</div>' : '') +
-'<div class="t1">' + CAP + (e[0].eta ? clockText(e[0].eta) + '<small>' +
+html = ((e[0].eta || dest) && e[0].note ?'<div class="note">' + (e[0].eta > e[0].arrive ? WALKER : '') + e[0].note + '</div>' : '') +
+'<div class="t1">' + ic + (e[0].eta ? (e[0].est ? '~' : '') + clockText(e[0].eta) + '<small>' +
 (new Date(e[0].eta * 1000).getHours() < 12 ? 'AM' : 'PM') + '</small>' : '--') + '</div>' +
-'<div class="row">' + (e.length > 1 ? '<span class="t2">' + CAP + (e[1].eta ? clockText(e[1].eta) : '--') + '</span>' : '') +
+'<div class="row">' + (e.length > 1 ? '<span class="t2">' + ic + (e[1].eta ? (e[1].est ? '~' : '') + clockText(e[1].eta) : '--') + '</span>' : '') +
 (e[0].eta ? '<div class="bar">' + barHTML(e[0], now) + '</div>' : '') + '</div>';
 }
 if (html !== tripHTML) { el('trip').innerHTML = html; tripHTML = html; }
@@ -395,7 +400,9 @@ set('status', trainErr ? 'No live train data – ' + trainErr : 'Connecting…')
 return;
 }
 set('status', '');
-var now = Date.now() / 1000, list = [], i, mins, bm = TRIP.length > 0 && noTrainHome(now);
+var now = Date.now() / 1000, list = [], i, mins;
+if (dest && now >= dest.until) { setDest(null); }
+var bm = TRIP.length > 0 && !dest && noTrainHome(now), plan = dest ? currentPlan() : null;
 if (bm !== noD) { noD = bm; if (bm) { alertsAt = 0; loadAlerts(); } showAlert(); }
 if (byBus()) {
 loadBuses();
@@ -405,6 +412,14 @@ for (i = 0; i < buses.length && Date.now() - busAt < 120000; i++) {
 mins = Math.floor((buses[i].dep - now) / 60);
 if (mins >= 0) { list.push({ route: 'B35', mins: mins, time: buses[i].dep }); }
 }
+} else if (plan && plan.length) {
+// Picked destination: the trains from home that get there soonest, either way.
+for (i = 0; i < plan.length; i++) {
+mins = Math.floor((plan[i].board - now) / 60);
+if (mins >= 0) { list.push({ route: plan[i].route, mins: mins, time: plan[i].board, dir: plan[i].dir }); }
+}
+set('where', (list.length && list[0].dir === 'S' ? DIRECTION_S : data.direction) + '  ·  ' + data.stop);
+set('laterlabel', 'Next trains');
 } else {
 set('where', data.direction + '  ·  ' + data.stop);
 set('laterlabel', 'Next trains');
@@ -877,6 +892,254 @@ var BUS_WALK    = 5;                // minutes from BUS_TO into 36 St station
 var BUS_STATION = 'R36N';           // 36 St, Manhattan-bound
 var BUS_COLOR   = '#0039a6';
 COLORS.B35 = BUS_COLOR;
+// ---- Picked destination ------------------------------------------------------
+// The phone page (go.html) posts a station to an ntfy.sh topic as
+// "<complex id> <minutes>", or "home"; this page reads the latest message every
+// DEST_POLL_SEC seconds. Until it runs out, the train panel plans the trip from
+// home with every live train (any line, any number of changes) instead of
+// TRIP. Picking Jay St, "Back to Jay St" or the time running out goes back to
+// TRIP exactly as before. Anyone who knows the topic can set the destination.
+var DEST_TOPIC    = 'wallclock-fb1a2c1dd087';   // same in go.html
+var DEST_RELAY    = 'https://ntfy.sh/';
+var DEST_POLL_SEC = 30;          // look for a new pick, and refresh trains while one is set
+var DIRECTION_S   = 'Coney Island';
+var CHANGE_MIN    = 2;           // change within one station (between stations: MTA's own times)
+var PLAN_TRAINS   = 4;           // trains from home planned, each way
+var STATIONS_V    = 1;           // bump when stations.js changes, so the iPad loads the new one
+var FEED_OF = { A: '-ace', C: '-ace', E: '-ace', H: '-ace', FS: '-ace', B: '-bdfm', D: '-bdfm', F: '-bdfm', FX: '-bdfm', M: '-bdfm',
+G: '-g', J: '-jz', Z: '-jz', L: '-l', N: '-nqrw', Q: '-nqrw', R: '-nqrw', W: '-nqrw', SIR: '-si' };
+var PIN = '<svg viewBox="0 0 100 100"><path fill="#ff453a" d="M50 6a29 29 0 0 0-29 29c0 22 29 59 29 59s29-37 29-59A29 29 0 0 0 50 6z"/>' +
+'<circle cx="50" cy="35" r="11" fill="#1c1c1e"/></svg>';
+var STN = null, XFER = {}, HOME = STOP_ID.slice(0, -1), TRIP_PLACE = -1, dest = null, destBusy = false, destSeen = '';
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function routesAt(stop) { return STN.stops[stop] ? STN.stops[stop][1].split(' ') : []; }
+function loadStations() {
+var sc = document.createElement('script');
+sc.onload = function () {
+var k, l, i;
+STN = window.WALLCLOCK_STATIONS || null;
+if (!STN) { return; }
+for (k in STN.stops) { if (STN.stops.hasOwnProperty(k)) { XFER[k] = [[k, CHANGE_MIN * 60]]; } }
+for (i = 0; i < STN.links.length; i++) {
+l = STN.links[i];
+XFER[l[0]].push([l[1], l[2] * 60]); XFER[l[1]].push([l[0], l[2] * 60]);
+}
+k = STN.stops[TRIP.length ? TRIP[0].to.slice(0, -1) : ''];
+TRIP_PLACE = k ? k[2] : -1;
+loadDest(); listenDest();
+};
+sc.onerror = function () { setTimeout(loadStations, 60000); };
+sc.src = 'stations.js?v=' + STATIONS_V;
+document.getElementsByTagName('head')[0].appendChild(sc);
+}
+// Feeds a trip to these stops may use: lines are linked where they share a
+// station or a transfer; every line on a fewest-changes path from home, plus
+// one spare change, has its feed read. The usual feeds always come first,
+// so the data stays a superset of TRIP's and going back to Jay St is exact.
+function feedsFor(stops) {
+var adj = {}, k, i, r, f, best = 99, out = [MAIN_FEED].concat(EXTRA_FEEDS), seen = {}, goal = [];
+function link(a, b) {
+for (var x = 0; x < a.length; x++) {
+for (var y = 0; y < b.length; y++) { if (a[x] !== b[y]) { (adj[a[x]] = adj[a[x]] || {})[b[y]] = 1; (adj[b[y]] = adj[b[y]] || {})[a[x]] = 1; } }
+}
+}
+function hops(start) {
+var d = {}, q = start.slice(), j, n;
+for (j = 0; j < q.length; j++) { d[q[j]] = 0; }
+for (j = 0; j < q.length; j++) { for (n in adj[q[j]]) { if (!(n in d)) { d[n] = d[q[j]] + 1; q.push(n); } } }
+return d;
+}
+for (k in STN.stops) { if (STN.stops.hasOwnProperty(k)) { link(routesAt(k), routesAt(k)); } }
+for (i = 0; i < STN.links.length; i++) { link(routesAt(STN.links[i][0]), routesAt(STN.links[i][1])); }
+for (k in stops) { goal = goal.concat(routesAt(k)); }
+var from = hops(routesAt(HOME)), to = hops(goal);
+for (r in from) { if (r in to) { best = Math.min(best, from[r] + to[r]); } }
+for (i = 0; i < out.length; i++) { seen[out[i]] = 1; }
+for (r in from) {
+if (!(r in to) || from[r] + to[r] > best + 1) { continue; }
+f = r === 'S' ? ['', '-ace'] : [FEED_OF[r] || ''];
+for (i = 0; i < f.length; i++) { if (!seen[f[i]]) { seen[f[i]] = 1; out.push(f[i]); } }
+}
+return out;
+}
+function destFrom(msg, time) {
+var m = /^(\d+) (\d+)$/.exec(String(msg).replace(/^\s+|\s+$/g, '')), stops = {}, k, n = 0;
+if (!m || !STN || !STN.places[m[1]]) { return null; }
+var until = time + m[2] * 60;
+if (until <= Date.now() / 1000 || +m[1] === TRIP_PLACE) { return null; }
+for (k in STN.stops) { if (STN.stops.hasOwnProperty(k) && STN.stops[k][2] === +m[1]) { stops[k] = 1; n++; } }
+if (!n) { return null; }
+return { key: m[1], name: STN.places[m[1]][0], stops: stops, until: until, feeds: feedsFor(stops) };
+}
+function setDest(d) {
+var was = dest ? dest.key : '';
+dest = d;
+if ((d ? d.key : '') === was) { return; }
+if (trainsBusy) { trainsAgain = true; } else { loadTrains(); }
+// The train panel fades out, switches, and fades back in at once; the new
+// times fill in when their feeds arrive (back to Jay St needs none: instant).
+var tr = el('train');
+tr.className = 'swap';
+clearTimeout(swapTimer);
+swapTimer = setTimeout(function () { tripHTML = null; if (data.trips) { drawTrain(); } tr.className = ''; }, 300);
+}
+var swapTimer = 0;
+// The newest message on the topic decides; one already acted on, or older
+// than the last one used, is skipped, so a pick that ran out stays gone
+// until a new one is sent and a slow poll never undoes a newer push.
+var destAt = 0;
+function useMsg(m) {
+if (!m || m.id === destSeen || m.time < destAt) { return; }
+destSeen = m.id; destAt = m.time;
+setDest(destFrom(m.message, m.time));
+}
+// Picks arrive at once over a live stream (EventSource); the poll below
+// catches up after the stream drops, and covers browsers without it.
+var destStream = null;
+function listenDest() {
+if (!window.EventSource || destStream) { return; }
+destStream = new EventSource(DEST_RELAY + DEST_TOPIC + '/sse');
+destStream.onmessage = function (e) {
+var m = null;
+try { m = JSON.parse(e.data); } catch (x) {}
+if (m && m.event === 'message') { useMsg(m); }
+};
+destStream.onopen = function () { loadDest(); };
+}
+function loadDest() {
+if (!STN || destBusy || document.hidden) { return; }
+destBusy = true;
+var x = new XMLHttpRequest();
+// nc= only defeats caches (not t=: ntfy reads t as a title filter)
+x.open('GET', DEST_RELAY + DEST_TOPIC + '/json?poll=1&since=12h&nc=' + Date.now(), true);
+x.timeout = 15000;
+x.onload = function () {
+destBusy = false;
+if (x.status !== 200) { return; }
+var lines = x.responseText.split('\n'), m = null, j, i;
+for (i = 0; i < lines.length; i++) {
+try { j = JSON.parse(lines[i]); } catch (e) { continue; }
+if (j && j.event === 'message') { m = j; }
+}
+useMsg(m);
+};
+x.onerror = x.ontimeout = function () { destBusy = false; };
+x.send();
+}
+function currentPlan() { return dest && data.mode === dest.key ? data.plan : null; }
+// Earliest arrival at the picked station for one train from home, over all
+// live trips (connection scan: every hop of every trip, in departure order).
+// Changing trains takes XFER's minutes; the first ride is the train from home.
+function journey(conns, trips, h, d) {
+var lo = 0, hi = conns.length, mid, k, c, r, q, L, x, m, tt, best = null, reached = {}, arr = {}, ready = {}, end = h.d + 4 * 3600;
+while (lo < hi) { mid = (lo + hi) >> 1; if (conns[mid].d < h.d) { lo = mid + 1; } else { hi = mid; } }
+reached[h.i] = { stop: HOME, d: h.d, prev: null };
+for (k = lo; k < conns.length; k++) {
+c = conns[k];
+if (c.d > end || (best && c.d >= best.a)) { break; }
+r = reached[c.trip];
+if (!r) {
+q = ready[c.from];
+if (!q || q.t > c.d) { continue; }
+r = reached[c.trip] = { stop: c.from, d: c.d, prev: q.from };
+}
+if (arr[c.to] && arr[c.to].a <= c.a) { continue; }
+L = arr[c.to] = { a: c.a, trip: c.trip, stop: c.to, board: r };
+if (d.stops[c.to]) { if (!best || c.a < best.a) { best = L; } continue; }
+x = XFER[c.to] || [[c.to, CHANGE_MIN * 60]];
+for (m = 0; m < x.length; m++) {
+tt = c.a + x[m][1];
+if (!ready[x[m][0]] || tt < ready[x[m][0]].t) { ready[x[m][0]] = { t: tt, from: L }; }
+}
+}
+if (!best) { return null; }
+var legs = [], rides = [], at = [], est = false;
+for (L = best; L; L = L.board.prev) {
+legs.unshift({ route: trips[L.trip].route, to: L.stop, d: L.board.d, a: L.a });
+if (trips[L.trip].est) { est = true; }
+}
+for (k = 0; k < legs.length; k++) {
+rides.push([legs[k].d, legs[k].a, COLORS[legs[k].route] || '#8e8e93']);
+if (k) { at.push(esc(STN.stops[legs[k - 1].to] ? STN.stops[legs[k - 1].to][0] : legs[k - 1].to) + ' ' + bulletHTML(legs[k].route)); }
+}
+return { board: h.d, dir: h.dir, route: legs[0].route, arrive: best.a, eta: best.a, rides: rides, est: est,
+note: 'To ' + esc(d.name) + (at.length ? ' &middot; change at ' + at.join(', ') : '') };
+}
+function stopsOf(t) {            // a trip's stop ids in calling order
+var ss = [], k;
+for (k in t.at) { if (t.at.hasOwnProperty(k)) { ss.push(k); } }
+ss.sort(function (x, y) { return t.at[x].d - t.at[y].d; });
+return ss;
+}
+// The feeds list most lines only ~30 minutes ahead, too short for the later
+// changes of a long trip. Past the last listed train of each line and branch,
+// copies of that train are added every headway (the gap between its listed
+// trains at the terminal) for the next EST_HOURS; trips using them show "~".
+var EST_HOURS = 2;
+function withEstimates(trips, now) {
+var groups = {}, out = trips.slice(), i, t, ss, key, g, last, ends, h, k, s, at;
+for (i = 0; i < trips.length; i++) {
+t = trips[i]; ss = stopsOf(t);
+if (ss.length < 2) { continue; }
+key = t.route + ' ' + ss[ss.length - 1];
+g = groups[key] = groups[key] || [];
+g.push({ t: t, ss: ss, start: t.at[ss[0]].d });
+}
+for (key in groups) {
+if (!groups.hasOwnProperty(key)) { continue; }
+g = groups[key]; last = g[0]; ends = [];
+for (i = 0; i < g.length; i++) {
+if (g[i].start > last.start) { last = g[i]; }
+ends.push(g[i].t.at[g[i].ss[g[i].ss.length - 1]].a);
+}
+ends.sort(function (x, y) { return x - y; });
+for (i = ends.length - 1; i > 0; i--) { ends[i] -= ends[i - 1]; }
+ends.shift();
+ends.sort(function (x, y) { return x - y; });
+h = ends.length ? ends[ends.length >> 1] : 720;
+h = Math.max(180, Math.min(1800, h));
+for (k = 1; last.start + k * h <= now + EST_HOURS * 3600; k++) {
+at = {};
+for (i = 0; i < last.ss.length; i++) { s = last.t.at[last.ss[i]]; at[last.ss[i]] = { a: s.a + k * h, d: s.d + k * h }; }
+out.push({ route: last.t.route, at: at, est: true });
+}
+}
+return out;
+}
+// Plans the next PLAN_TRAINS trains from home each way, then keeps the way
+// whose train gets there first (so a ride the wrong way and back never shows).
+function planTrips(trips, d, now) {
+var conns = [], homes = [], out = [], n = { N: 0, S: 0 }, i, k, t, ss, a, b, j, dir = '', soonest = 0;
+trips = withEstimates(trips, now);
+for (i = 0; i < trips.length; i++) {
+t = trips[i]; ss = stopsOf(t);
+for (k = 0; k + 1 < ss.length; k++) {
+a = t.at[ss[k]]; b = t.at[ss[k + 1]];
+conns.push({ trip: i, from: ss[k].slice(0, -1), d: a.d, to: ss[k + 1].slice(0, -1), a: Math.max(b.a, a.d) });
+}
+k = t.at[HOME + 'N'] ? 'N' : t.at[HOME + 'S'] ? 'S' : '';
+if (k && !t.est && t.at[HOME + k].d >= now) { homes.push({ i: i, dir: k, d: t.at[HOME + k].d }); }
+}
+conns.sort(function (x, y) { return x.d - y.d; });
+homes.sort(function (x, y) { return x.d - y.d; });
+for (i = 0; i < homes.length; i++) {
+if (n[homes[i].dir]++ >= PLAN_TRAINS) { continue; }
+j = journey(conns, trips, homes[i], d);
+if (j) {
+out.push(j);
+if (!soonest || j.eta < soonest) { soonest = j.eta; dir = j.dir; }
+}
+}
+for (i = out.length - 1; i >= 0; i--) { if (out[i].dir !== dir) { out.splice(i, 1); } }
+return out;
+}
+// Arrival times for the next two planned trains at least ETA_MIN away.
+function destEtas(now) {
+var p = currentPlan() || [], out = [], i;
+for (i = 0; i < p.length && out.length < 2; i++) { if (p[i].board - now >= ETA_MIN * 60) { out.push(p[i]); } }
+if (!out.length) { out.push({ eta: 0, note: 'To ' + esc(dest.name) }); }
+return out;
+}
 var WANT = {}, ALERT_STOPS = {}, wk;
 WANT[STOP_ID] = 1;
 WANT[BUS_STATION] = 1;
@@ -914,7 +1177,8 @@ return out;
 }
 // One entry per trip that calls at a stop we care about:
 // { route: 'D', at: { B12N: { a: arrival, d: departure }, R31N: {...} } } (unix seconds)
-function parseFeed(buf, nowSec) {
+// With all set (planning to a picked destination), every stop is kept.
+function parseFeed(buf, nowSec, all) {
 var out = [];
 eachField(buf, 0, buf.length, function (n, v, s, e) {
 if (n !== 2) { return; }
@@ -936,7 +1200,7 @@ if (n5 === 2) { if (n4 === 2) { arr = v5; } else { dep = v5; } }
 });
 }
 });
-if (WANT[sid] === 1 && (dep || arr) >= nowSec - 30) {
+if ((all || WANT[sid] === 1) && (dep || arr) >= nowSec - 30) {
 trip.at[sid] = { a: arr || dep, d: dep || arr };
 keep = true;
 }
@@ -947,14 +1211,14 @@ if (keep) { out.push(trip); }
 });
 return out;
 }
-function getFeed(name, ok, fail) {
+function getFeed(name, all, ok, fail) {
 var x = new XMLHttpRequest();
 x.open('GET', FEED_BASE + name, true);
 x.responseType = 'arraybuffer';
 x.timeout = 15000;
 x.onload = function () {
 if (x.status !== 200 || !x.response) { fail('MTA answered ' + x.status); return; }
-try { ok(parseFeed(new Uint8Array(x.response), Date.now() / 1000)); }
+try { ok(parseFeed(new Uint8Array(x.response), Date.now() / 1000, all)); }
 catch (e) { fail('unreadable feed'); }
 };
 x.onerror = function () { fail('feed blocked or offline'); };
@@ -964,22 +1228,29 @@ x.send();
 // All feeds are fetched in parallel; the next poll is scheduled only once
 // this one has finished, so slow responses never pile up. Polling pauses
 // while the page is hidden and refreshes the moment it is shown again.
-var trainsBusy = false, trainTimer = 0;
+// With a picked destination, the feeds are the ones its trip may use
+// (feedsFor) and the trip is planned once per poll (planTrips).
+var trainsBusy = false, trainTimer = 0, trainsAgain = false;
 function loadTrains() {
 clearTimeout(trainTimer);
 if (trainsBusy) { return; }
 trainsBusy = true;
-var feeds = [MAIN_FEED].concat(EXTRA_FEEDS), waiting = feeds.length, trips = [], mainErr = '', i;
+var d = dest, feeds = d ? d.feeds : [MAIN_FEED].concat(EXTRA_FEEDS), waiting = feeds.length, trips = [], mainErr = '', i;
 function done() {
 if (--waiting > 0) { return; }
 trainsBusy = false;
-if (mainErr) { trainErr = mainErr; } else { data.trips = trips; gotAt = Date.now(); trainErr = ''; }
+if (mainErr) { trainErr = mainErr; } else {
+data.trips = trips; data.mode = d ? d.key : ''; gotAt = Date.now(); trainErr = '';
+data.plan = null;
+if (d) { try { data.plan = planTrips(trips, d, Date.now() / 1000); } catch (e) {} }
+}
 drawTrain();
-if (!document.hidden) { trainTimer = setTimeout(loadTrains, POLL_SEC * 1000); }
+if (trainsAgain) { trainsAgain = false; loadTrains(); }       // destination changed while loading
+else if (!document.hidden) { trainTimer = setTimeout(loadTrains, (d ? DEST_POLL_SEC : POLL_SEC) * 1000); }
 }
 for (i = 0; i < feeds.length; i++) {
 (function (isMain) {
-getFeed(feeds[i], function (list) { trips = trips.concat(list); done(); },
+getFeed(feeds[i], !!d, function (list) { trips = trips.concat(list); done(); },
 function (why) { if (isMain) { mainErr = why; } done(); });
 })(i === 0);
 }
@@ -1256,6 +1527,9 @@ setInterval(drawTrain, 1000);
 setInterval(loadWeather, 600000);
 loadAlerts();
 setInterval(loadAlerts, 120000);
+loadStations();
+setInterval(loadDest, DEST_POLL_SEC * 1000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { loadDest(); } });
 document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - alertsAt > 120000) { loadAlerts(); } });
 })();
 </script>
